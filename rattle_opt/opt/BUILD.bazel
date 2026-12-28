@@ -1,0 +1,16 @@
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+rattle_library(
+    name = "diff_therapy_opt",
+    deps = [
+        "//base:diff_therapy_base",
+        "@rattle//library/std",
+    ],
+    visibility = ["//:__subpackages__"],
+)
+
+rattle_test(
+    name = "diff_therapy_opt_test",
+    size = "small",
+    crate = ":diff_therapy_opt",
+)

@@ -1,0 +1,22 @@
+#![targets("x86_64-linux")]
+#![total]
+
+//! C ABI bridge for verified `diff_therapy_base` and `diff_therapy_opt` kernels.
+
+ghost {
+    from Rattle.diff_therapy_base.specs use classify_marker_spec
+};
+
+#[unsafe(no_mangle)]
+pub extern "C" fn diff_therapy_rattle_classify_base(line: &[u8]) -> u32
+    ensures { result ≡ classify_marker_spec line.now }
+{
+    diff_therapy_base::classify_marker_base(line)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn diff_therapy_rattle_classify_opt(line: &[u8]) -> u32
+    ensures { result ≡ classify_marker_spec line.now }
+{
+    diff_therapy_opt::classify_marker_opt(line)
+}

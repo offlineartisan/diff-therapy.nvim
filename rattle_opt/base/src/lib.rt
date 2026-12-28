@@ -1,0 +1,90 @@
+#![targets("x86_64-linux")]
+#![total]
+
+//! Baseline reference model for diff-therapy.nvim conflict marker classification
+//! and 4-state hunk/mode transition.
+
+pub fn is_rep7_space_base(line: &[u8], ch: u8) -> bool
+    ensures { result ≡ specs.is_rep7_space line.now ch }
+{
+    if line.len() < 8 {
+        return false;
+    }
+    line[0] == ch
+        && line[1] == ch
+        && line[2] == ch
+        && line[3] == ch
+        && line[4] == ch
+        && line[5] == ch
+        && line[6] == ch
+        && line[7] == 32
+}
+
+pub fn is_delim_base(line: &[u8]) -> bool
+    ensures { result ≡ specs.is_delim_marker line.now }
+{
+    if line.len() != 7 {
+        return false;
+    }
+    line[0] == 61
+        && line[1] == 61
+        && line[2] == 61
+        && line[3] == 61
+        && line[4] == 61
+        && line[5] == 61
+        && line[6] == 61
+}
+
+/// Sequential 4-marker classification matching upstream `diff-therapy.lua`.
+pub fn classify_marker_base(line: &[u8]) -> u32
+    ensures { result ≡ specs.classify_marker_spec line.now }
+{
+    if is_rep7_space_base(line, 60) {
+        return 1;
+    }
+    if is_rep7_space_base(line, 124) {
+        return 2;
+    }
+    if is_delim_base(line) {
+        return 3;
+    }
+    if is_rep7_space_base(line, 62) {
+        return 4;
+    }
+    0
+}
+
+pub fn step_state_base(mode: u32, hunk: u32, cls: u32) -> (u32, u32, u32)
+    requires { hunk < 1000000000 }
+    ensures {
+        (result.0 ≡ specs.emit_mode_spec mode cls)
+        × (result.1 ≡ specs.next_mode_spec mode cls)
+        × (result.2 ≡ specs.next_hunk_spec hunk cls)
+    }
+{
+    if cls == 0 {
+        (mode, mode, hunk)
+    } else if cls == 1 {
+        (0, 2, hunk + 1)
+    } else if cls == 2 {
+        (0, 4, hunk)
+    } else if cls == 3 {
+        (0, 3, hunk)
+    } else if cls == 4 {
+        (0, 1, hunk + 1)
+    } else {
+        (0, mode, hunk)
+    }
+}
+
+#[test]
+fn test_classify_base() {
+    assert!(classify_marker_base(b"<<<<<<< HEAD") == 1);
+    assert!(classify_marker_base(b"||||||| base") == 2);
+    assert!(classify_marker_base(b"=======") == 3);
+    assert!(classify_marker_base(b">>>>>>> branch") == 4);
+    assert!(classify_marker_base(b"========") == 0);
+    assert!(classify_marker_base(b"<<<<<<<") == 0);
+    assert!(classify_marker_base(b"fn main() {") == 0);
+    assert!(classify_marker_base(b"") == 0);
+}

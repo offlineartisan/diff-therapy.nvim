@@ -1,0 +1,53 @@
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Some, cond, eqb, false, length, leb, ltb, true, ℕ, ◌&&◌, ◌+◌, ◌-◌, ◌≡◌
+from native.List use get_elem?
+
+abbrev pub byte_is : List ℕ → ℕ → ℕ → Bool
+byte_is xs i b = elim (get_elem? xs i) [ None ↦ false | Some v ↦ eqb v b ]
+
+abbrev pub is_rep7_space : List ℕ → ℕ → Bool
+is_rep7_space xs ch =
+  leb 8 (length xs)
+  && byte_is xs 0 ch && byte_is xs 1 ch && byte_is xs 2 ch && byte_is xs 3 ch
+  && byte_is xs 4 ch && byte_is xs 5 ch && byte_is xs 6 ch && byte_is xs 7 32
+
+abbrev pub is_ours_marker : List ℕ → Bool
+is_ours_marker xs = is_rep7_space xs 60
+
+abbrev pub is_base_marker : List ℕ → Bool
+is_base_marker xs = is_rep7_space xs 124
+
+abbrev pub is_theirs_marker : List ℕ → Bool
+is_theirs_marker xs = is_rep7_space xs 62
+
+abbrev pub is_delim_marker : List ℕ → Bool
+is_delim_marker xs =
+  eqb (length xs) 7
+  && byte_is xs 0 61 && byte_is xs 1 61 && byte_is xs 2 61 && byte_is xs 3 61
+  && byte_is xs 4 61 && byte_is xs 5 61 && byte_is xs 6 61
+
+-- 0 = content line, 1 = ours (<<<<<<< ), 2 = base (||||||| ), 3 = delimiter (=======), 4 = theirs (>>>>>>> )
+abbrev pub classify_marker_spec : List ℕ → ℕ
+classify_marker_spec xs =
+  cond (is_ours_marker xs) 1
+    (cond (is_base_marker xs) 2
+      (cond (is_delim_marker xs) 3
+        (cond (is_theirs_marker xs) 4 0)))
+
+-- State transitions for conflict parser:
+-- mode: 1=ALL, 2=OURS, 3=THEIRS, 4=BASE
+abbrev pub next_mode_spec : ℕ → ℕ → ℕ
+next_mode_spec mode cls =
+  cond (eqb cls 1) 2
+    (cond (eqb cls 2) 4
+      (cond (eqb cls 3) 3
+        (cond (eqb cls 4) 1 mode)))
+
+abbrev pub next_hunk_spec : ℕ → ℕ → ℕ
+next_hunk_spec hunk cls =
+  cond (eqb cls 1) (hunk + 1)
+    (cond (eqb cls 4) (hunk + 1) hunk)
+
+abbrev pub emit_mode_spec : ℕ → ℕ → ℕ
+emit_mode_spec mode cls = cond (eqb cls 0) mode 0
